@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>提交方案 · 瘦西湖污染与治理离堂迁移</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="topbar-tag">高三生物 · 生态系统的结构与功能</span>
+      <h1>瘦西湖水体治理 · 离堂迁移提交</h1>
+      <p>围绕「治理策略 → 生态学机理 → 预测效果（含潜在风险）」提出你的方案，提交后即时获得 AI 评分与简评。</p>
+      <nav class="nav-links">
+        <a href="index.html" class="active">📝 提交方案</a>
+        <a href="review.html">🔍 查评价 / 匿名墙</a>
+        <a href="admin.html">⚙️ 教师后台</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="demo-banner" class="banner-demo">
+      当前为本地离线演示模式，数据仅保存在本机浏览器中。部署到腾讯云 EdgeOne Pages 并绑定 KV 后，全班即可远程扫码实时汇总与 AI 批改。
+    </div>
+
+    <section id="form-card" class="card">
+      <h2 class="section-title">📋 填写你的治理方案</h2>
+
+      <div class="field">
+        <label for="student-name">姓名或昵称 <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="student-name" maxlength="30" placeholder="请输入姓名或昵称（用于后续查询个人评分与简评）" />
+        <div class="hint">仅用于你本人查询成绩，同伴作品墙中会自动彻底隐藏姓名。</div>
+      </div>
+
+      <div class="field">
+        <label>提交方式</label>
+        <div class="mode-switch">
+          <button type="button" class="mode-btn active" data-mode="text" id="btn-mode-text">✍️ 文字输入</button>
+          <button type="button" class="mode-btn" data-mode="image" id="btn-mode-image">📷 拍照上传学案</button>
+        </div>
+      </div>
+
+      <div class="field" id="text-group">
+        <label for="text-content">治理方案内容 <span style="color:var(--danger)">*</span></label>
+        <textarea id="text-content" placeholder="建议按三步简明作答：&#10;1. 治理策略：（如底泥清淤、生态浮床与定期收割、沉水植物恢复等）&#10;2. 生态学机理：（结合生产者吸收N/P、物质循环、种间竞争/化感作用、自我调节能力等）&#10;3. 预测效果与潜在风险：（说明水质/BPI变化，并指出底泥内源释放、冬季霜冻腐烂或恢复滞后等风险）"></textarea>
+        <div class="hint" id="char-count">已输入 0 字（建议 60~300 字）</div>
+      </div>
+
+      <div class="field" id="image-group" style="display:none;">
+        <label>拍摄或选择手写方案照片 <span style="color:var(--danger)">*</span></label>
+        <div class="upload-box" id="upload-trigger">
+          <div style="font-size:28px;margin-bottom:4px;">📷</div>
+          <div style="font-weight:600;color:var(--primary);">点击拍照或从相册选择</div>
+          <div class="hint">系统会自动压缩图片，手机流量也能秒传；请尽量拍清晰、正对纸面</div>
+          <img id="img-preview" class="upload-preview" alt="照片预览" />
+        </div>
+        <input type="file" id="image-input" accept="image/*" style="display:none;" />
+        <div style="margin-top:10px;">
+          <input type="text" id="image-note" maxlength="200" placeholder="可选：补充一句文字说明（若字迹较潦草可简单补充关键词）" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="checkbox-row">
+          <input type="checkbox" id="is-public" checked />
+          <span>
+            <strong>允许匿名展示到「同伴作品墙」</strong><br />
+            <span class="hint">仅展示作品编号（如 SL-001）、方案内容与 AI 评语，绝不显示你的姓名。</span>
+          </span>
+        </label>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="submit-btn">提交并获取 AI 评价</button>
+    </section>
+
+    <section id="result-card" class="card" style="display:none;">
+      <div class="work-header">
+        <div>
+          <span class="code-badge" id="res-code">SL-001</span>
+          <span style="font-size:13px;color:var(--muted);margin-left:6px;" id="res-meta">提交成功</span>
+        </div>
+        <span class="score-pill"><span id="res-score">5</span><span style="font-size:12px;font-weight:500;">/ 6 分</span></span>
+      </div>
+      <div class="ai-comment" id="res-comment"></div>
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+        <a href="review.html" class="btn btn-primary" style="flex:1;">去查看同伴匿名作品墙 →</a>
+        <button type="button" class="btn btn-secondary" id="submit-again-btn">再提交一份</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/app-common.js"></script>
+  <script>
+    (function () {
+      const app = window.SouxihuApp;
+      if (app.isLocalFile()) {
+        document.getElementById('demo-banner').style.display = 'block';
+      }
+
+      let currentMode = 'text';
+      let compressedImage = '';
+
+      const nameInput = document.getElementById('student-name');
+      const textInput = document.getElementById('text-content');
+      const charCount = document.getElementById('char-count');
+      const textGroup = document.getElementById('text-group');
+      const imageGroup = document.getElementById('image-group');
+      const imageInput = document.getElementById('image-input');
+      const imagePreview = document.getElementById('img-preview');
+      const imageNote = document.getElementById('image-note');
+      const isPublicInput = document.getElementById('is-public');
+      const submitBtn = document.getElementById('submit-btn');
+
+      // Restore cached student name for convenience
+      const savedName = localStorage.getItem('souxihu_last_name');
+      if (savedName) nameInput.value = savedName;
+
+      function switchMode(mode) {
+        currentMode = mode;
+        document.getElementById('btn-mode-text').classList.toggle('active', mode === 'text');
+        document.getElementById('btn-mode-image').classList.toggle('active', mode === 'image');
+        textGroup.style.display = mode === 'text' ? 'block' : 'none';
+        imageGroup.style.display = mode === 'image' ? 'block' : 'none';
+      }
+
+      document.getElementById('btn-mode-text').addEventListener('click', () => switchMode('text'));
+      document.getElementById('btn-mode-image').addEventListener('click', () => switchMode('image'));
+
+      textInput.addEventListener('input', () => {
+        charCount.textContent = `已输入 ${textInput.value.trim().length} 字（建议 60~300 字）`;
+      });
+
+      document.getElementById('upload-trigger').addEventListener('click', () => imageInput.click());
+
+      imageInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          app.showToast('正在压缩优化图片...');
+          compressedImage = await app.compressImage(file, 1280, 0.72);
+          imagePreview.src = compressedImage;
+          imagePreview.style.display = 'block';
+          app.showToast('图片已就绪');
+        } catch (err) {
+          app.showToast(err.message || '图片处理失败');
+        }
+      });
+
+      submitBtn.addEventListener('click', async () => {
+        const name = nameInput.value.trim();
+        const textContent = currentMode === 'text' ? textInput.value.trim() : imageNote.value.trim();
+
+        if (!name) {
+          app.showToast('请先填写姓名或昵称');
+          nameInput.focus();
+          return;
+        }
+        if (currentMode === 'text' && textContent.length < 10) {
+          app.showToast('请至少输入 10 个字的治理方案');
+          textInput.focus();
+          return;
+        }
+        if (currentMode === 'image' && !compressedImage) {
+          app.showToast('请先拍照或选择方案图片');
+          return;
+        }
+
+        localStorage.setItem('souxihu_last_name', name);
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'AI 正在批改中，请稍候...';
+
+        try {
+          const res = await app.submitWork({
+            name,
+            mode: currentMode,
+            textContent,
+            imageBase64: currentMode === 'image' ? compressedImage : '',
+            isPublic: isPublicInput.checked,
+          });
+          const rec = res.record;
+          document.getElementById('res-code').textContent = rec.code;
+          document.getElementById('res-score').textContent = rec.score;
+          document.getElementById('res-comment').textContent = rec.comment;
+          document.getElementById('res-meta').textContent =
+            rec.evalSource === 'ai' ? 'AI 实时评分完成' : '规则兜底评分完成';
+          document.getElementById('form-card').style.display = 'none';
+          document.getElementById('result-card').style.display = 'block';
+          if (res.isDemo) {
+            document.getElementById('demo-banner').style.display = 'block';
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          app.showToast(err.message || '提交失败，请重试');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '提交并获取 AI 评价';
+        }
+      });
+
+      document.getElementById('submit-again-btn').addEventListener('click', () => {
+        textInput.value = '';
+        imageNote.value = '';
+        compressedImage = '';
+        imagePreview.style.display = 'none';
+        imageInput.value = '';
+        charCount.textContent = '已输入 0 字（建议 60~300 字）';
+        document.getElementById('result-card').style.display = 'none';
+        document.getElementById('form-card').style.display = 'block';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>评价查询与匿名作品墙 · 瘦西湖污染与治理</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="topbar-tag">高三生物 · 离堂迁移互评</span>
+      <h1>AI 评价查询与同伴匿名墙</h1>
+      <p>输入姓名可私密查询个人评分与简评；切换到同伴墙可按编号匿名浏览优秀治理方案。</p>
+      <nav class="nav-links">
+        <a href="index.html">📝 提交方案</a>
+        <a href="review.html" class="active">🔍 查评价 / 匿名墙</a>
+        <a href="admin.html">⚙️ 教师后台</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="demo-banner" class="banner-demo">
+      当前为本地离线演示模式，仅展示本机浏览器中的演示记录。
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tab-mine">🔍 查我的 AI 评价</button>
+      <button type="button" class="tab-btn" id="tab-public">🌟 同伴作品匿名墙</button>
+    </div>
+
+    <!-- Tab 1: Personal Inquiry -->
+    <section id="panel-mine" class="card">
+      <h2 class="section-title">输入姓名查询个人评价</h2>
+      <div class="search-row">
+        <input type="text" id="query-name" placeholder="请输入提交时填写的姓名或昵称" />
+        <button type="button" class="btn btn-primary" id="btn-query">查询</button>
+      </div>
+      <div class="hint" style="margin-top:6px;">仅返回与你姓名完全匹配的记录，保护个人隐私。</div>
+      <div id="mine-results" style="margin-top:16px;"></div>
+    </section>
+
+    <!-- Tab 2: Anonymous Peer Gallery -->
+    <section id="panel-public" class="card" style="display:none;">
+      <div class="work-header" style="margin-bottom:12px;">
+        <h2 class="section-title" style="margin:0;">同伴匿名作品展示</h2>
+        <button type="button" class="btn btn-secondary" id="btn-refresh-public" style="padding:6px 12px;font-size:13px;">🔄 刷新</button>
+      </div>
+      <div class="search-row" style="margin-bottom:14px;">
+        <input type="text" id="filter-code" placeholder="按编号筛选（如 SL-001）或搜关键词" />
+        <select id="sort-public" style="width:auto;min-width:110px;">
+          <option value="newest">最新提交</option>
+          <option value="score">高分优先</option>
+        </select>
+      </div>
+      <div id="public-results"></div>
+    </section>
+  </main>
+
+  <script src="js/app-common.js"></script>
+  <script>
+    (function () {
+      const app = window.SouxihuApp;
+      if (app.isLocalFile()) {
+        document.getElementById('demo-banner').style.display = 'block';
+      }
+
+      let publicCache = [];
+      let publicIsDemo = false;
+
+      const tabMine = document.getElementById('tab-mine');
+      const tabPublic = document.getElementById('tab-public');
+      const panelMine = document.getElementById('panel-mine');
+      const panelPublic = document.getElementById('panel-public');
+      const queryInput = document.getElementById('query-name');
+      const mineResults = document.getElementById('mine-results');
+      const publicResults = document.getElementById('public-results');
+
+      const savedName = localStorage.getItem('souxihu_last_name');
+      if (savedName) queryInput.value = savedName;
+
+      function switchTab(tab) {
+        tabMine.classList.toggle('active', tab === 'mine');
+        tabPublic.classList.toggle('active', tab === 'public');
+        panelMine.style.display = tab === 'mine' ? 'block' : 'none';
+        panelPublic.style.display = tab === 'public' ? 'block' : 'none';
+        if (tab === 'public' && publicCache.length === 0) {
+          loadPublicGallery();
+        }
+      }
+
+      tabMine.addEventListener('click', () => switchTab('mine'));
+      tabPublic.addEventListener('click', () => switchTab('public'));
+
+      function renderCard(rec, isDemo, showName) {
+        const imgSrc = rec.hasImage ? app.getImageSrc(rec, isDemo) : '';
+        const safeText = app.escapeHtml(rec.textContent || '');
+        const safeComment = app.escapeHtml(rec.comment || '');
+        const safeCode = app.escapeHtml(rec.code || '');
+        const safeName = showName ? `<strong style="margin-left:6px;">${app.escapeHtml(rec.name)}</strong>` : '';
+        const timeStr = app.formatTime(rec.createdAt);
+
+        return `
+          <div class="work-card">
+            <div class="work-header">
+              <div>
+                <span class="code-badge">${safeCode}</span>${safeName}
+                <span style="font-size:12px;color:var(--muted);margin-left:6px;">${timeStr}</span>
+              </div>
+              <span class="score-pill">${Number(rec.score) || 0}<span style="font-size:11px;font-weight:500;">/6</span></span>
+            </div>
+            ${imgSrc ? `<img class="work-img" src="${imgSrc}" alt="学生手写方案" loading="lazy" onclick="window.SouxihuApp.openImageModal(this.src)" />` : ''}
+            ${safeText ? `<div class="work-text">${safeText}</div>` : ''}
+            <div class="ai-comment">${safeComment}</div>
+          </div>
+        `;
+      }
+
+      async function doQueryMine() {
+        const name = queryInput.value.trim();
+        if (!name) {
+          app.showToast('请输入姓名或昵称');
+          return;
+        }
+        mineResults.innerHTML = '<div class="empty-state">正在查询...</div>';
+        try {
+          const res = await app.fetchRecords('mine', { name });
+          if (res.isDemo) document.getElementById('demo-banner').style.display = 'block';
+          if (!res.records || res.records.length === 0) {
+            mineResults.innerHTML = '<div class="empty-state">未找到该姓名的提交记录，请核对是否与提交时填写一致。</div>';
+            return;
+          }
+          mineResults.innerHTML = res.records.map((r) => renderCard(r, res.isDemo, true)).join('');
+        } catch (err) {
+          mineResults.innerHTML = `<div class="empty-state">${app.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      function renderPublicList() {
+        const kw = document.getElementById('filter-code').value.trim().toLowerCase();
+        const sortBy = document.getElementById('sort-public').value;
+        let list = publicCache.slice();
+        if (kw) {
+          list = list.filter(
+            (r) =>
+              String(r.code || '').toLowerCase().includes(kw) ||
+              String(r.textContent || '').toLowerCase().includes(kw) ||
+              String(r.comment || '').toLowerCase().includes(kw)
+          );
+        }
+        if (sortBy === 'score') {
+          list.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+        }
+        if (list.length === 0) {
+          publicResults.innerHTML = '<div class="empty-state">暂无匹配的匿名展示作品。</div>';
+          return;
+        }
+        publicResults.innerHTML = list.map((r) => renderCard(r, publicIsDemo, false)).join('');
+      }
+
+      async function loadPublicGallery() {
+        publicResults.innerHTML = '<div class="empty-state">正在加载同伴作品...</div>';
+        try {
+          const res = await app.fetchRecords('public');
+          publicCache = res.records || [];
+          publicIsDemo = Boolean(res.isDemo);
+          if (publicIsDemo) document.getElementById('demo-banner').style.display = 'block';
+          renderPublicList();
+        } catch (err) {
+          publicResults.innerHTML = `<div class="empty-state">${app.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById('btn-query').addEventListener('click', doQueryMine);
+      queryInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') doQueryMine();
+      });
+      document.getElementById('btn-refresh-public').addEventListener('click', loadPublicGallery);
+      document.getElementById('filter-code').addEventListener('input', renderPublicList);
+      document.getElementById('sort-public').addEventListener('change', renderPublicList);
+
+      // If user came directly from submission, auto-open gallery or prefill query
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('tab') === 'public') {
+        switchTab('public');
+      } else if (savedName) {
+        doQueryMine();
+      }
+    })();
+  </script>
+</body>
+</html>

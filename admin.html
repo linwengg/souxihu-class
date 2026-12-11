@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教师后台与课堂二维码 · 瘦西湖污染与治理</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner" style="max-width:980px;">
+      <span class="topbar-tag">教师专用管理台</span>
+      <h1>课堂双二维码生成 &amp; 全班作答汇总</h1>
+      <p>一键下载「提交」与「评价」两个高清二维码贴进学案/PPT；登录口令后可查看全班实名评分并导出 Excel。</p>
+      <nav class="nav-links">
+        <a href="index.html">📝 提交方案</a>
+        <a href="review.html">🔍 查评价 / 匿名墙</a>
+        <a href="admin.html" class="active">⚙️ 教师后台</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <div id="demo-banner" class="banner-demo">
+      当前为本地离线演示模式。部署到腾讯云 EdgeOne Pages 后，下方二维码将自动生成公网扫码链接。
+    </div>
+
+    <!-- QR Code Generator Card -->
+    <section class="card">
+      <h2 class="section-title">📱 课堂双二维码（可直接下载贴入 PPT / 学案）</h2>
+      <div class="field">
+        <label for="base-url">当前网站根地址（上线后自动识别，也可手动修改）</label>
+        <div class="search-row">
+          <input type="text" id="base-url" placeholder="例如 https://你的项目域名.edgeone.app" />
+          <button type="button" class="btn btn-secondary" id="btn-gen-qr">刷新二维码</button>
+        </div>
+      </div>
+
+      <div class="qr-grid">
+        <div class="qr-card">
+          <div style="font-weight:700;color:var(--primary);font-size:16px;">左码：学生提交方案</div>
+          <canvas id="qr-submit"></canvas>
+          <div class="hint" id="url-submit" style="word-break:break-all;margin-bottom:10px;"></div>
+          <button type="button" class="btn btn-secondary" id="dl-submit" style="width:100%;">⬇️ 下载「提交」二维码 PNG</button>
+        </div>
+
+        <div class="qr-card">
+          <div style="font-weight:700;color:var(--primary);font-size:16px;">右码：查评价 &amp; 匿名同伴墙</div>
+          <canvas id="qr-review"></canvas>
+          <div class="hint" id="url-review" style="word-break:break-all;margin-bottom:10px;"></div>
+          <button type="button" class="btn btn-secondary" id="dl-review" style="width:100%;">⬇️ 下载「评价」二维码 PNG</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Admin Login & Data Table -->
+    <section class="card">
+      <h2 class="section-title">📊 全班作答实名汇总</h2>
+      <div class="search-row" style="margin-bottom:14px;">
+        <input type="password" id="admin-pass" placeholder="输入教师口令（默认 666666，可在环境变量 ADMIN_PASS 修改）" />
+        <button type="button" class="btn btn-primary" id="btn-login" style="width:auto;">验证并加载</button>
+        <button type="button" class="btn btn-secondary" id="btn-export" style="display:none;">📥 导出 Excel (CSV)</button>
+      </div>
+
+      <div id="admin-stats" class="stats-grid" style="display:none;">
+        <div class="stat-box">
+          <div class="stat-num" id="stat-total">0</div>
+          <div class="stat-label">累计提交人数</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-avg">0</div>
+          <div class="stat-label">平均得分（满分 6）</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-public">0</div>
+          <div class="stat-label">允许匿名展示</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="admin-table-wrap">
+        <div class="empty-state">请输入教师口令加载全班作答数据。</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/app-common.js"></script>
+  <script src="js/qr-simple.js"></script>
+  <script>
+    (function () {
+      const app = window.SouxihuApp;
+      if (app.isLocalFile()) {
+        document.getElementById('demo-banner').style.display = 'block';
+      }
+
+      const baseUrlInput = document.getElementById('base-url');
+      const defaultOrigin =
+        window.location.protocol === 'file:'
+          ? 'https://your-site.edgeone.app'
+          : window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '');
+      baseUrlInput.value = defaultOrigin.replace(/\/+$/, '');
+
+      function drawQRCodes() {
+        const base = baseUrlInput.value.trim().replace(/\/+$/, '');
+        if (!base) return;
+        const submitUrl = `${base}/index.html`;
+        const reviewUrl = `${base}/review.html`;
+        document.getElementById('url-submit').textContent = submitUrl;
+        document.getElementById('url-review').textContent = reviewUrl;
+        try {
+          window.SimpleQR.renderToCanvas(document.getElementById('qr-submit'), submitUrl, {
+            scale: 6,
+            quiet: 4,
+            label: '扫码提交治理方案',
+          });
+          window.SimpleQR.renderToCanvas(document.getElementById('qr-review'), reviewUrl, {
+            scale: 6,
+            quiet: 4,
+            label: '扫码查 AI 评价与匿名墙',
+          });
+        } catch (err) {
+          app.showToast(err.message || '二维码生成失败');
+        }
+      }
+
+      function downloadCanvas(canvasId, filename) {
+        const canvas = document.getElementById(canvasId);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      document.getElementById('btn-gen-qr').addEventListener('click', drawQRCodes);
+      document.getElementById('dl-submit').addEventListener('click', () =>
+        downloadCanvas('qr-submit', '瘦西湖离堂迁移-提交二维码.png')
+      );
+      document.getElementById('dl-review').addEventListener('click', () =>
+        downloadCanvas('qr-review', '瘦西湖离堂迁移-评价二维码.png')
+      );
+      drawQRCodes();
+
+      let currentRecords = [];
+      let currentIsDemo = false;
+
+      async function loadAdminData() {
+        const pass = document.getElementById('admin-pass').value.trim();
+        const wrap = document.getElementById('admin-table-wrap');
+        wrap.innerHTML = '<div class="empty-state">正在加载全班数据...</div>';
+        try {
+          const res = await app.fetchRecords('admin', { adminPass: pass });
+          currentRecords = res.records || [];
+          currentIsDemo = Boolean(res.isDemo);
+          document.getElementById('admin-stats').style.display = 'grid';
+          document.getElementById('btn-export').style.display = 'inline-flex';
+          document.getElementById('stat-total').textContent = res.stats.total;
+          document.getElementById('stat-avg').textContent = res.stats.avgScore;
+          document.getElementById('stat-public').textContent = res.stats.publicCount;
+
+          if (currentRecords.length === 0) {
+            wrap.innerHTML = '<div class="empty-state">目前还没有学生提交记录。</div>';
+            return;
+          }
+
+          const rows = currentRecords
+            .map((r) => {
+              const imgSrc = r.hasImage ? app.getImageSrc(r, currentIsDemo) : '';
+              const imgHtml = imgSrc
+                ? `<a href="javascript:void(0)" onclick="window.SouxihuApp.openImageModal('${imgSrc}')">查看照片</a>`
+                : '文字提交';
+              return `
+                <tr>
+                  <td><span class="code-badge">${app.escapeHtml(r.code)}</span></td>
+                  <td><strong>${app.escapeHtml(r.name)}</strong></td>
+                  <td><strong>${Number(r.score) || 0}/6</strong></td>
+                  <td style="max-width:240px;white-space:pre-wrap;">${app.escapeHtml(r.textContent || '')}<div style="margin-top:4px;">${imgHtml}</div></td>
+                  <td style="max-width:260px;white-space:pre-wrap;">${app.escapeHtml(r.comment || '')}</td>
+                  <td>${r.isPublic ? '公开' : '隐藏'}</td>
+                  <td>${app.formatTime(r.createdAt)}</td>
+                  <td><button type="button" class="btn btn-danger" onclick="window._delRec('${app.escapeHtml(r.id)}')">删除</button></td>
+                </tr>
+              `;
+            })
+            .join('');
+
+          wrap.innerHTML = `
+            <table>
+              <thead>
+                <tr>
+                  <th>编号</th><th>姓名</th><th>评分</th><th>方案内容</th><th>AI 简评</th><th>匿名墙</th><th>时间</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          `;
+        } catch (err) {
+          wrap.innerHTML = `<div class="empty-state" style="color:var(--danger);">${app.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      window._delRec = async function (id) {
+        if (!confirm('确定要删除这条记录吗？')) return;
+        const pass = document.getElementById('admin-pass').value.trim();
+        try {
+          await app.deleteRecord(id, pass);
+          app.showToast('已删除');
+          loadAdminData();
+        } catch (err) {
+          app.showToast(err.message || '删除失败');
+        }
+      };
+
+      document.getElementById('btn-login').addEventListener('click', loadAdminData);
+      document.getElementById('admin-pass').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadAdminData();
+      });
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const headers = ['作品编号', '姓名', '提交方式', '评分(满分6)', '文字内容', 'AI简评', '允许匿名展示', '提交时间'];
+        const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [headers.map(csvCell).join(',')];
+        for (const r of currentRecords) {
+          lines.push(
+            [
+              r.code,
+              r.name,
+              r.mode === 'image' ? '拍照上传' : '文字输入',
+              r.score,
+              r.textContent || '',
+              r.comment || '',
+              r.isPublic ? '是' : '否',
+              r.createdAt || '',
+            ]
+              .map(csvCell)
+              .join(',')
+          );
+        }
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `瘦西湖离堂迁移成绩汇总_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+      });
+    })();
+  </script>
+</body>
+</html>
