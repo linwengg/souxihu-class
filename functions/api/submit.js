@@ -30,11 +30,12 @@ const SYSTEM_PROMPT = `你是高中生物高三一轮复习教研员，正在批
 2. 生态学机理（0~2分）：准确运用高中生物学核心概念解释机理（如生产者吸收 N/P、种间竞争或化感作用抑制藻类、捕食关系/能量流动、物质循环与输出、提高物种丰富度与营养结构复杂程度以增强自我调节能力与抵抗力稳定性等）。
 3. 预测效果与潜在风险（0~2分）：能客观预测水质指标（如 TN/TP 下降、水华缓解、底栖动物 BPI 改善等），并明确指出至少 1 项潜在风险或局限性（如底泥内源氮磷释放、凤眼莲等不耐寒植物冬季霜冻腐烂造成二次污染、单一物种过度繁殖破坏群落结构、生态恢复存在滞后效应等）。
 
-如果是照片，请先仔细辨认图片中的手写或打印方案文字，再按以上标准评分。若图片模糊无法辨认或与瘦西湖水体治理无关，请如实说明并给出合理低分。
+【拍照图片特别要求】：
+如果学生提交的是照片，你必须先逐字辨认图片中的手写或打印文字（遇到略连笔的字可结合高中生态学语境合理辨认），并在 comment 的最开头用「【识图内容】……」单独列出你识别到的完整文字，然后再换行给出「【策略】……【机理】……【效果与风险】……【改进建议】……」；只有图片完全模糊空白或与水体治理无关时，才在【识图内容】中说明无法辨认并给低分。
 
 你必须只输出合法 JSON（不要输出 Markdown 代码块标记，不要有多余文字），格式如下：
 {"score": 5, "comment": "【策略】...【机理】...【效果与风险】...【改进建议】..."}
-要求：comment 控制在 90~150 字，语言精炼专业、有针对性、鼓励为主。`;
+要求：评价部分控制在 90~160 字，语言精炼专业、有针对性、鼓励为主。`;
 
 function ruleBasedEvaluate(mode, textContent) {
   const text = (textContent || '').trim();
@@ -42,7 +43,7 @@ function ruleBasedEvaluate(mode, textContent) {
     return {
       score: 4,
       comment:
-        '【已收到手写方案照片】当前未配置视觉大模型 API，暂由系统规则兜底入库。在 EdgeOne 环境变量中填入智谱 glm-4v-flash 或通义千问 qwen-vl-plus 密钥后，即可自动识图打分与精准点评。',
+        '【识图内容】暂未开启或未成功调用视觉模型。\n【提示】已保存你的手写方案照片，当前由系统规则兜底入库。',
       evalSource: 'rule',
     };
   }
@@ -50,7 +51,7 @@ function ruleBasedEvaluate(mode, textContent) {
   let s1 = 0, s2 = 0, s3 = 0;
   const strategyHits = [
     '清淤', '底泥', '补水', '活水', '浮床', '沉水植物', '挺水植物', '凤眼莲', '水龙',
-    '竹叶菜', '收割', '打捞', '截污', '控源', '鲢鱼', '鳙鱼', '滤食', '微生物', '曝气', '生态护岸',
+    '竹叶菜', '收割', '打捞', '截污', '控源', '鲢鱼', '鳙鱼', '滤食', '微生物', '曝气', '生态护岸', '水葫芦',
   ].filter((k) => text.includes(k));
   if (strategyHits.length >= 2) s1 = 2;
   else if (strategyHits.length === 1 || text.length >= 25) s1 = 1;
@@ -111,8 +112,8 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
           {
             type: 'text',
             text: textContent
-              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请结合图片与补充文字进行评分与简评。`
-              : '请识别图片中学生的手写治理方案，并严格按量规给出评分与简评。',
+              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请先逐字辨认图片中的手写内容并写在【识图内容】中，再结合补充文字按量规评分与简评。`
+              : '请先仔细辨认图片中学生的手写方案文字并写在【识图内容】中，再严格按量规给出评分与简评。',
           },
           { type: 'image_url', image_url: { url: imageBase64 } },
         ]
@@ -130,8 +131,8 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.3,
-        max_tokens: 400,
+        temperature: 0.2,
+        max_tokens: 700,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userContent },
@@ -262,7 +263,6 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ ok: true, record }, 200);
     }
 
-    // Fallback: EdgeOne KV
     const currentCountRaw = await kv.get('counter');
     const nextCount = (parseInt(currentCountRaw || '0', 10) || 0) + 1;
     await kv.put('counter', String(nextCount));
