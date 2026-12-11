@@ -25,27 +25,64 @@ function getSupabaseConfig(env) {
 const SYSTEM_PROMPT = `你是高中生物高三一轮复习教研员，正在批改《生态系统的结构与功能——瘦西湖污染与治理》离堂迁移作业。
 学生需要围绕「治理策略 → 生态学机理 → 预测效果（含潜在风险）」提出瘦西湖水体治理方案。
 
-请严格按以下 6 分制量规评分（仅给 0~6 的整数）：
-1. 治理策略（0~2分）：策略具体、可操作（如底泥清淤/覆土锁磷、双向生态补水、沉水/挺水/浮叶植物合理搭配与定期收割、控源截污、投放滤食性鱼类等）。
-2. 生态学机理（0~2分）：准确运用高中生物学核心概念解释机理（如生产者吸收 N/P、种间竞争或化感作用抑制藻类、捕食关系/能量流动、物质循环与输出、提高物种丰富度与营养结构复杂程度以增强自我调节能力与抵抗力稳定性等）。
-3. 预测效果与潜在风险（0~2分）：能客观预测水质指标（如 TN/TP 下降、水华缓解、底栖动物 BPI 改善等），并明确指出至少 1 项潜在风险或局限性（如底泥内源氮磷释放、凤眼莲等不耐寒植物冬季霜冻腐烂造成二次污染、单一物种过度繁殖破坏群落结构、生态恢复存在滞后效应等）。
+请严格按以下 3 个维度（每项 0~2 分，总分 0~6 分）进行详细批改：
+1. s1 策略评分（0~2分）：治理策略的具体性与可操作性（如底泥清淤/覆土锁磷、双向生态补水、沉水/挺水/浮叶植物合理搭配与定期收割、控源截污、投放滤食性鱼类等）。
+2. s2 机理评分（0~2分）：生态学结构与功能机理的逻辑性（如生产者吸收 N/P、种间竞争或化感作用抑制藻类、捕食关系/能量流动、物质循环与输出、提高物种丰富度与营养结构复杂程度以增强自我调节能力与抵抗力稳定性等）。
+3. s3 效果与风险评分（0~2分）：水质预测与潜在生态风险评估的完整性（能否客观预测 TN/TP 下降、水华缓解、底栖动物 BPI 改善，并指出底泥内源释放、凤眼莲等不耐寒植物冬季霜冻腐烂二次污染、单一物种过度繁殖或生态恢复滞后等潜在风险）。
 
 【拍照图片特别要求】：
-如果学生提交的是照片，你必须先逐字辨认图片中的手写或打印文字（遇到略连笔的字可结合高中生态学语境合理辨认），并在 comment 的最开头用「【识图内容】……」单独列出你识别到的完整文字，然后再换行给出「【策略】……【机理】……【效果与风险】……【改进建议】……」；只有图片完全模糊空白或与水体治理无关时，才在【识图内容】中说明无法辨认并给低分。
+如果学生提交的是照片，请先逐字辨认图片中的手写或打印文字并填入 recognized 字段（遇到略连笔的字可结合高中生态学语境合理辨认）；如果是纯文字提交，recognized 填 ""。
 
 你必须只输出合法 JSON（不要输出 Markdown 代码块标记，不要有多余文字），格式如下：
-{"score": 5, "comment": "【策略】...【机理】...【效果与风险】...【改进建议】..."}
-要求：评价部分控制在 90~160 字，语言精炼专业、有针对性、鼓励为主。`;
+{
+  "s1": 2,
+  "s2": 2,
+  "s3": 1,
+  "recognized": "",
+  "strengths": "1. 策略维度：...；\n2. 机理维度：...；\n3. 效果与风险维度：...",
+  "weaknesses": "需要指出具体缺失或表述不够严谨的地方...",
+  "suggestion": "给出可直接照着修改完善的高中生物学规范表述建议..."
+}
+要求：
+- strengths、weaknesses、suggestion 三个字段内容要充实、有教学针对性，语言专业且有鼓励性（总字数约 180~300 字）。
+- s1、s2、s3 必须为 0、1 或 2 的整数。`;
+
+function buildStructuredReport({ s1, s2, s3, recognized, strengths, weaknesses, suggestion }) {
+  const c1 = Math.max(0, Math.min(2, Math.round(Number(s1) || 0)));
+  const c2 = Math.max(0, Math.min(2, Math.round(Number(s2) || 0)));
+  const c3 = Math.max(0, Math.min(2, Math.round(Number(s3) || 0)));
+  const total = c1 + c2 + c3;
+  const payload = {
+    v: 2,
+    s1: c1,
+    s2: c2,
+    s3: c3,
+    recognized: String(recognized || '').trim(),
+    strengths: String(strengths || '').trim(),
+    weaknesses: String(weaknesses || '').trim(),
+    suggestion: String(suggestion || '').trim(),
+  };
+  return {
+    score: total,
+    comment: JSON.stringify(payload),
+  };
+}
 
 function ruleBasedEvaluate(mode, textContent) {
   const text = (textContent || '').trim();
   if (mode === 'image' && !text) {
-    return {
-      score: 4,
-      comment:
-        '【识图内容】暂未开启或未成功调用视觉模型。\n【提示】已保存你的手写方案照片，当前由系统规则兜底入库。',
-      evalSource: 'rule',
-    };
+    const rep = buildStructuredReport({
+      s1: 2,
+      s2: 1,
+      s3: 1,
+      recognized: '（暂未开启或未成功调用视觉大模型，已保存手写方案原图）',
+      strengths:
+        '1. 提交规范：已按要求拍照上传手写治理方案，整体版面清晰；\n2. 思维框架：具备结合湖泊生态修复开展综合分析的意识。',
+      weaknesses: '当前为规则兜底模式，未能自动读取照片中的手写生态学术语细节。',
+      suggestion:
+        '建议核对自己的方案是否同时写清了：①具体工程/生物措施（如清淤、浮床收割）；②物质输出与抵抗力稳定性机理；③冬季腐烂或底泥内源释放风险。',
+    });
+    return { ...rep, evalSource: 'rule' };
   }
 
   let s1 = 0, s2 = 0, s3 = 0;
@@ -71,13 +108,26 @@ function ruleBasedEvaluate(mode, textContent) {
   if (riskHits.length >= 2) s3 = 2;
   else if (riskHits.length === 1) s3 = 1;
 
-  const total = Math.max(1, Math.min(6, s1 + s2 + s3));
-  const parts = [
-    s1 === 2 ? '【策略】治理措施具体且具有组合思维。' : '【策略】已提出治理思路，可进一步细化具体工程或生物措施。',
-    s2 === 2 ? '【机理】能较准确地联系生态系统结构与功能原理进行阐释。' : '【机理】建议补充更精准的高中生态学术语（如物质输出、种间竞争/化感作用、抵抗力稳定性）。',
-    s3 === 2 ? '【效果与风险】兼顾了治理预期与潜在生态风险，思辨意识较好。' : '【效果与风险】建议补充潜在风险分析（如底泥内源释放、冬季植物腐烂二次污染或生态恢复滞后）。',
-  ];
-  return { score: total, comment: parts.join(''), evalSource: 'rule' };
+  if (s1 + s2 + s3 === 0) s1 = 1;
+
+  const rep = buildStructuredReport({
+    s1,
+    s2,
+    s3,
+    recognized: '',
+    strengths: [
+      `1. 策略维度：${s1 === 2 ? '治理措施具体且具有水陆/生物组合思维；' : '已提出基本治理思路，建议再细化到具体生物或工程措施；'}`,
+      `2. 机理维度：${s2 === 2 ? '能较准确地联系生态系统物质循环、种间关系与稳定性原理进行阐释；' : '涉及部分生态学概念，但因果链条还可更完整；'}`,
+      `3. 效果与风险维度：${s3 === 2 ? '兼顾了水质改善预期与潜在生态风险，具备辩证评价意识。' : '对治理后的潜在二次风险考虑还不够充分。'}`,
+    ].join('\n'),
+    weaknesses:
+      s1 + s2 + s3 >= 5
+        ? '整体作答已较完整，可进一步规范高中生物学专业术语表达。'
+        : '部分维度的因果链或风险点尚未展开，容易在高考规范答题中丢分。',
+    suggestion:
+      '建议补充完善为：“通过[具体措施]吸收/输出水体氮磷，并利用种间竞争或化感作用抑制藻类，提高营养结构复杂程度以增强自我调节能力；同时注意防范底泥内源释放、凤眼莲冬季霜冻腐烂造成二次污染及生态恢复滞后等风险。”',
+  });
+  return { ...rep, evalSource: 'rule' };
 }
 
 function parseAiJson(raw) {
@@ -87,6 +137,17 @@ function parseAiJson(raw) {
   if (!match) return null;
   try {
     const obj = JSON.parse(match[0]);
+    if (obj.strengths || obj.suggestion || typeof obj.s1 !== 'undefined') {
+      return buildStructuredReport({
+        s1: obj.s1,
+        s2: obj.s2,
+        s3: obj.s3,
+        recognized: obj.recognized || '',
+        strengths: obj.strengths || '',
+        weaknesses: obj.weaknesses || '',
+        suggestion: obj.suggestion || '',
+      });
+    }
     const score = Number(obj.score);
     const comment = typeof obj.comment === 'string' ? obj.comment.trim() : '';
     if (!Number.isNaN(score) && comment) {
@@ -112,15 +173,15 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
           {
             type: 'text',
             text: textContent
-              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请先逐字辨认图片中的手写内容并写在【识图内容】中，再结合补充文字按量规评分与简评。`
-              : '请先仔细辨认图片中学生的手写方案文字并写在【识图内容】中，再严格按量规给出评分与简评。',
+              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请先逐字辨认图片中的手写内容填入 recognized，再结合补充文字按三维量规输出详细 JSON 评价报告。`
+              : '请先仔细辨认图片中学生的手写方案文字填入 recognized，再严格按三维量规输出详细 JSON 评价报告。',
           },
           { type: 'image_url', image_url: { url: imageBase64 } },
         ]
       : `学生提交的瘦西湖水体治理方案如下：\n${textContent}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), 28000);
 
   try {
     const resp = await fetch(`${baseUrl}/chat/completions`, {
@@ -131,8 +192,8 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.2,
-        max_tokens: 700,
+        temperature: 0.25,
+        max_tokens: 1000,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userContent },

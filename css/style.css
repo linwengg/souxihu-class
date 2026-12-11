@@ -513,3 +513,192 @@ th {
 .toast.show {
   opacity: 1;
 }
+
+/* === Rich AI Evaluation Report (v2) === */
+.ai-total-banner {
+  background: linear-gradient(135deg, #d99b26 0%, #c88a1e 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 14px 16px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.ai-total-label {
+  font-size: 12px;
+  opacity: 0.92;
+  margin-bottom: 2px;
+}
+
+.ai-total-num {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.ai-total-num span {
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.ai-dim-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  .ai-dim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ai-dim-card {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px;
+  background: #ffffff;
+}
+
+.ai-dim-title {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.ai-dim-score {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.ai-dim-score span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ai-dim-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.ai-box-strengths {
+  border: 1px solid #d1fae5;
+  background: #f8fffc;
+  border-radius: 11px;
+  padding: 14px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ai-box-head {
+  font-weight: 700;
+  font-size: 14px;
+  color: #065f46;
+  margin-bottom: 6px;
+}
+
+.ai-box-weak {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  color: #334155;
+}
+
+.ai-box-suggest {
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  border-radius: 11px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #78350f;
+}
+
+.ai-box-suggest .ai-box-head {
+  color: #92400e;
+}
+
+.ai-recognized-box {
+  background: #f1f5f9;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 12px;
+}
+
+/* === Frontier Reference Cards === */
+.frontier-header {
+  margin: 4px 0 12px;
+}
+
+.frontier-header h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #0f172a;
+}
+
+.frontier-header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.frontier-item {
+  border-left: 4px solid #064e3b;
+  padding: 4px 0 4px 14px;
+  margin-bottom: 18px;
+}
+
+.frontier-item:last-child {
+  margin-bottom: 4px;
+}
+
+.frontier-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.frontier-desc {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.65;
+}
+
+.frontier-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.frontier-link {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f766e;
+  text-decoration: none;
+}
+
+.frontier-link:hover {
+  text-decoration: underline;
+}
+
+.frontier-url {
+  font-size: 11px;
+  color: #64748b;
+  word-break: break-all;
+  margin-top: 2px;
+}

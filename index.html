@@ -11,17 +11,17 @@
     <div class="topbar-inner">
       <span class="topbar-tag">高三生物 · 生态系统的结构与功能</span>
       <h1>瘦西湖水体治理 · 离堂迁移提交</h1>
-      <p>围绕「治理策略 → 生态学机理 → 预测效果（含潜在风险）」提出你的方案，提交后即时获得 AI 评分与简评。</p>
+      <p>围绕「治理策略 → 生态学机理 → 预测效果（含潜在风险）」提出你的方案，提交后可前往评价页查看 AI 评价与同伴思路。</p>
       <nav class="nav-links">
         <a href="index.html" class="active">📝 提交方案</a>
-        <a href="review.html">🔍 查评价 / 匿名墙</a>
+        <a href="review.html">🔍 查评价 / 同伴展评</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
     <div id="demo-banner" class="banner-demo">
-      当前为本地离线演示模式，数据仅保存在本机浏览器中。部署到腾讯云 EdgeOne Pages 并绑定 KV 后，全班即可远程扫码实时汇总与 AI 批改。
+      当前为本地离线演示模式，数据仅保存在本机浏览器中。部署到云端后全班即可远程扫码实时汇总与 AI 批改。
     </div>
 
     <section id="form-card" class="card">
@@ -29,8 +29,8 @@
 
       <div class="field">
         <label for="student-name">姓名或昵称 <span style="color:var(--danger)">*</span></label>
-        <input type="text" id="student-name" maxlength="30" placeholder="请输入姓名或昵称（用于后续查询个人评分与简评）" />
-        <div class="hint">仅用于你本人查询成绩，同伴作品墙中会自动彻底隐藏姓名。</div>
+        <input type="text" id="student-name" maxlength="30" placeholder="请输入姓名或昵称（用于后续查询个人评分与报告）" />
+        <div class="hint">仅用于你本人查询成绩，同伴作品展评中会自动彻底隐藏姓名。</div>
       </div>
 
       <div class="field">
@@ -52,7 +52,7 @@
         <div class="upload-box" id="upload-trigger">
           <div style="font-size:28px;margin-bottom:4px;">📷</div>
           <div style="font-weight:600;color:var(--primary);">点击拍照或从相册选择</div>
-          <div class="hint">系统会自动压缩图片，手机流量也能秒传；请尽量拍清晰、正对纸面</div>
+          <div class="hint">请尽量正楷书写、光线充足；系统会自动高清压缩后上传</div>
           <img id="img-preview" class="upload-preview" alt="照片预览" />
         </div>
         <input type="file" id="image-input" accept="image/*" style="display:none;" />
@@ -65,28 +65,72 @@
         <label class="checkbox-row">
           <input type="checkbox" id="is-public" checked />
           <span>
-            <strong>允许匿名展示到「同伴作品墙」</strong><br />
-            <span class="hint">仅展示作品编号（如 SL-001）、方案内容与 AI 评语，绝不显示你的姓名。</span>
+            <strong>允许匿名展示到「同伴作品展评」</strong><br />
+            <span class="hint">仅展示作品编号（如 SL-001）、方案内容与 AI 报告，绝不显示你的姓名。</span>
           </span>
         </label>
       </div>
 
-      <button type="button" class="btn btn-primary" id="submit-btn">提交并获取 AI 评价</button>
+      <button type="button" class="btn btn-primary" id="submit-btn">提交治理方案</button>
     </section>
 
     <section id="result-card" class="card" style="display:none;">
-      <div class="work-header">
+      <div class="work-header" style="margin-bottom:12px;">
         <div>
           <span class="code-badge" id="res-code">SL-001</span>
-          <span style="font-size:13px;color:var(--muted);margin-left:6px;" id="res-meta">提交成功</span>
+          <span style="font-size:14px;font-weight:600;color:var(--primary);margin-left:8px;">✅ 方案提交成功</span>
         </div>
-        <span class="score-pill"><span id="res-score">5</span><span style="font-size:12px;font-weight:500;">/ 6 分</span></span>
       </div>
-      <div class="ai-comment" id="res-comment"></div>
+      <div style="background:#f0fdf9;border:1px solid #cceee5;border-radius:10px;padding:14px;font-size:14px;line-height:1.7;color:#1e293b;">
+        你的治理方案已成功提交并完成后台 AI 批改！<br />
+        请扫描学案上的<strong>「评价」二维码</strong>，或点击下方按钮前往评价页查看你的专属 AI 评价与同伴作品。
+      </div>
       <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
-        <a href="review.html" class="btn btn-primary" style="flex:1;">去查看同伴匿名作品墙 →</a>
+        <a href="review.html" class="btn btn-primary" style="flex:1;">查看我的 AI 评价 →</a>
+        <a href="review.html?tab=public" class="btn btn-secondary">同伴展评</a>
         <button type="button" class="btn btn-secondary" id="submit-again-btn">再提交一份</button>
       </div>
+    </section>
+
+    <!-- Frontier Reference Cards -->
+    <section class="card">
+      <div class="frontier-header">
+        <h2>瘦西湖生态修复科学前沿与权威资料</h2>
+        <p>国内权威来源 · 辅助方案设计与拓展视野</p>
+      </div>
+
+      <article class="frontier-item">
+        <h3 class="frontier-title">《地表水环境质量标准》（GB 3838-2002）湖库氮磷限值</h3>
+        <p class="frontier-desc">我国现行地表水评价标准规定，湖泊水库Ⅲ类水总磷（TP）≤ 0.05 mg/L、总氮（TN）≤ 1.0 mg/L，氨氮 ≤ 1.0 mg/L，是判断瘦西湖水体富营养化与治理是否达标的核心定量依据。</p>
+        <div class="frontier-meta">
+          <span>📚 中华人民共和国生态环境部</span>
+          <span>📅 现行国家标准</span>
+        </div>
+        <a class="frontier-link" href="https://www.mee.gov.cn/ywgz/fgbz/bz/bzwb/shjbh/shjzlbz/200206/t20020601_66497.htm" target="_blank" rel="noopener">阅读国内权威原文 ↗</a>
+        <div class="frontier-url">www.mee.gov.cn/ywgz/fgbz/bz/bzwb/shjbh/shjzlbz/200206/t20020601_66497.htm</div>
+      </article>
+
+      <article class="frontier-item">
+        <h3 class="frontier-title">扬州入选联合国环境规划署“世代修复”全球城市案例</h3>
+        <p class="frontier-desc">2026年11月，扬州作为全国唯一入选城市跻身联合国环境规划署（UNEP）“世代修复”全球26城榜单；瘦西湖及古城水系通过底泥清淤、双向生态补水与水生植被重建实现水质与生态持续改善。</p>
+        <div class="frontier-meta">
+          <span>📚 中国经济网生态频道</span>
+          <span>📅 2026年11月27日</span>
+        </div>
+        <a class="frontier-link" href="http://m.ce.cn/ecology/202611/t20261127_3309961.shtml" target="_blank" rel="noopener">阅读国内权威原文 ↗</a>
+        <div class="frontier-url">m.ce.cn/ecology/202611/t20261127_3309961.shtml</div>
+      </article>
+
+      <article class="frontier-item">
+        <h3 class="frontier-title">瘦西湖沉积物氮磷污染特征与内源释放潜力研究</h3>
+        <p class="frontier-desc">实测显示瘦西湖底泥总氮 500–4500 mg/kg、总磷 100–370 mg/kg，磷酸盐释放速率（7.2–58.8 mg/(m²·d)）显著高于一般富营养化湖泊，提示控源后仍需防范底泥内源释放与恢复滞后效应。</p>
+        <div class="frontier-meta">
+          <span>📚 孙洪波等（ResearchGate 收录论文）</span>
+          <span>📅 2019年</span>
+        </div>
+        <a class="frontier-link" href="https://www.researchgate.net/publication/336714037_The_characterizations_of_nitrogen_and_phosphorus_contamination_and_their_release_potentials_in_Lake_Souxi_Yangzhou" target="_blank" rel="noopener">查看研究论文摘要 ↗</a>
+        <div class="frontier-url">www.researchgate.net/publication/336714037</div>
+      </article>
     </section>
   </main>
 
@@ -112,7 +156,6 @@
       const isPublicInput = document.getElementById('is-public');
       const submitBtn = document.getElementById('submit-btn');
 
-      // Restore cached student name for convenience
       const savedName = localStorage.getItem('souxihu_last_name');
       if (savedName) nameInput.value = savedName;
 
@@ -137,8 +180,8 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
-          app.showToast('正在压缩优化图片...');
-          compressedImage = await app.compressImage(file, 1280, 0.72);
+          app.showToast('正在高清压缩优化图片...');
+          compressedImage = await app.compressImage(file, 1600, 0.84);
           imagePreview.src = compressedImage;
           imagePreview.style.display = 'block';
           app.showToast('图片已就绪');
@@ -168,7 +211,7 @@
 
         localStorage.setItem('souxihu_last_name', name);
         submitBtn.disabled = true;
-        submitBtn.textContent = 'AI 正在批改中，请稍候...';
+        submitBtn.textContent = '正在提交方案...';
 
         try {
           const res = await app.submitWork({
@@ -180,10 +223,6 @@
           });
           const rec = res.record;
           document.getElementById('res-code').textContent = rec.code;
-          document.getElementById('res-score').textContent = rec.score;
-          document.getElementById('res-comment').textContent = rec.comment;
-          document.getElementById('res-meta').textContent =
-            rec.evalSource === 'ai' ? 'AI 实时评分完成' : '规则兜底评分完成';
           document.getElementById('form-card').style.display = 'none';
           document.getElementById('result-card').style.display = 'block';
           if (res.isDemo) {
@@ -194,7 +233,7 @@
           app.showToast(err.message || '提交失败，请重试');
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = '提交并获取 AI 评价';
+          submitBtn.textContent = '提交治理方案';
         }
       });
 

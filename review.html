@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>评价查询与匿名作品墙 · 瘦西湖污染与治理</title>
+  <title>我的 AI 评价与同伴展评 · 瘦西湖污染与治理</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <span class="topbar-tag">高三生物 · 离堂迁移互评</span>
-      <h1>AI 评价查询与同伴匿名墙</h1>
-      <p>输入姓名可私密查询个人评分与简评；切换到同伴墙可按编号匿名浏览优秀治理方案。</p>
+      <h1>我的 AI 评价与同伴作品展评</h1>
+      <p>输入昵称私密查看你的个性化三维学习评价报告；切换同伴展评可按编号匿名学习同学的思路。</p>
       <nav class="nav-links">
         <a href="index.html">📝 提交方案</a>
-        <a href="review.html" class="active">🔍 查评价 / 匿名墙</a>
+        <a href="review.html" class="active">🔍 查评价 / 同伴展评</a>
       </nav>
     </div>
   </header>
@@ -25,34 +25,39 @@
     </div>
 
     <div class="tabs">
-      <button type="button" class="tab-btn active" id="tab-mine">🔍 查我的 AI 评价</button>
-      <button type="button" class="tab-btn" id="tab-public">🌟 同伴作品匿名墙</button>
+      <button type="button" class="tab-btn active" id="tab-mine">🔍 我的 AI 评价</button>
+      <button type="button" class="tab-btn" id="tab-public">🌟 同伴作品展评</button>
     </div>
 
     <!-- Tab 1: Personal Inquiry -->
     <section id="panel-mine" class="card">
-      <h2 class="section-title">输入姓名查询个人评价</h2>
+      <h2 class="section-title">我的 AI 评价</h2>
+      <p style="font-size:13px;color:var(--muted);margin:-6px 0 12px;">输入提交时的姓名或昵称，查看你的个性化学习评价报告</p>
       <div class="search-row">
-        <input type="text" id="query-name" placeholder="请输入提交时填写的姓名或昵称" />
+        <input type="text" id="query-name" placeholder="输入你的昵称查询评价" />
         <button type="button" class="btn btn-primary" id="btn-query">查询</button>
       </div>
-      <div class="hint" style="margin-top:6px;">仅返回与你姓名完全匹配的记录，保护个人隐私。</div>
-      <div id="mine-results" style="margin-top:16px;"></div>
+      <div id="mine-results" style="margin-top:16px;">
+        <div class="empty-state" style="background:#f0fdf9;border-radius:10px;">输入昵称后点击“查询”查看你的评价报告</div>
+      </div>
     </section>
 
-    <!-- Tab 2: Anonymous Peer Gallery -->
+    <!-- Tab 2: Peer Gallery (Select one by default, optional browse all) -->
     <section id="panel-public" class="card" style="display:none;">
-      <div class="work-header" style="margin-bottom:12px;">
-        <h2 class="section-title" style="margin:0;">同伴匿名作品展示</h2>
-        <button type="button" class="btn btn-secondary" id="btn-refresh-public" style="padding:6px 12px;font-size:13px;">🔄 刷新</button>
+      <div class="work-header" style="margin-bottom:4px;">
+        <h2 class="section-title" style="margin:0;">同伴作品展评</h2>
+        <button type="button" class="btn btn-secondary" id="btn-refresh-public" style="padding:5px 11px;font-size:12px;">🔄 刷新</button>
       </div>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">匿名展评，重在学习不同思路，不做排名比较</p>
+
+      <div style="font-size:14px;font-weight:600;margin-bottom:6px;">选择一位同伴，看看他的治理方案与科学解释</div>
       <div class="search-row" style="margin-bottom:14px;">
-        <input type="text" id="filter-code" placeholder="按编号筛选（如 SL-001）或搜关键词" />
-        <select id="sort-public" style="width:auto;min-width:110px;">
-          <option value="newest">最新提交</option>
-          <option value="score">高分优先</option>
+        <select id="peer-select" style="flex:1;">
+          <option value="">正在加载同伴列表...</option>
         </select>
+        <button type="button" class="btn btn-secondary" id="btn-toggle-all" style="white-space:nowrap;">浏览全部</button>
       </div>
+
       <div id="public-results"></div>
     </section>
   </main>
@@ -67,6 +72,7 @@
 
       let publicCache = [];
       let publicIsDemo = false;
+      let browseAllMode = false;
 
       const tabMine = document.getElementById('tab-mine');
       const tabPublic = document.getElementById('tab-public');
@@ -75,6 +81,8 @@
       const queryInput = document.getElementById('query-name');
       const mineResults = document.getElementById('mine-results');
       const publicResults = document.getElementById('public-results');
+      const peerSelect = document.getElementById('peer-select');
+      const toggleAllBtn = document.getElementById('btn-toggle-all');
 
       const savedName = localStorage.getItem('souxihu_last_name');
       if (savedName) queryInput.value = savedName;
@@ -95,23 +103,27 @@
       function renderCard(rec, isDemo, showName) {
         const imgSrc = rec.hasImage ? app.getImageSrc(rec, isDemo) : '';
         const safeText = app.escapeHtml(rec.textContent || '');
-        const safeComment = app.escapeHtml(rec.comment || '');
         const safeCode = app.escapeHtml(rec.code || '');
-        const safeName = showName ? `<strong style="margin-left:6px;">${app.escapeHtml(rec.name)}</strong>` : '';
+        const titleLabel = showName
+          ? `<span class="code-badge">${safeCode}</span><strong style="margin-left:6px;">${app.escapeHtml(rec.name)}</strong>`
+          : `<strong style="font-size:16px;color:#0f172a;">匿名同伴（${safeCode}）</strong>`;
         const timeStr = app.formatTime(rec.createdAt);
 
         return `
           <div class="work-card">
-            <div class="work-header">
+            <div class="work-header" style="margin-bottom:10px;">
               <div>
-                <span class="code-badge">${safeCode}</span>${safeName}
-                <span style="font-size:12px;color:var(--muted);margin-left:6px;">${timeStr}</span>
+                ${titleLabel}
+                <span style="font-size:12px;color:var(--muted);margin-left:8px;">${timeStr}</span>
               </div>
-              <span class="score-pill">${Number(rec.score) || 0}<span style="font-size:11px;font-weight:500;">/6</span></span>
             </div>
-            ${imgSrc ? `<img class="work-img" src="${imgSrc}" alt="学生手写方案" loading="lazy" onclick="window.SouxihuApp.openImageModal(this.src)" />` : ''}
-            ${safeText ? `<div class="work-text">${safeText}</div>` : ''}
-            <div class="ai-comment">${safeComment}</div>
+            ${imgSrc ? `<img class="work-img" src="${imgSrc}" alt="同伴手写方案" loading="lazy" onclick="window.SouxihuApp.openImageModal(this.src)" />` : ''}
+            ${
+              safeText
+                ? `<div class="work-text" style="background:#f0fdf9;border:1px solid #d1fae5;margin-bottom:12px;"><div style="font-size:12px;color:#0f766e;font-weight:600;margin-bottom:4px;">📝 原始方案文字</div>${safeText}</div>`
+                : ''
+            }
+            ${app.renderReportHtml(rec)}
           </div>
         `;
       }
@@ -136,26 +148,31 @@
         }
       }
 
-      function renderPublicList() {
-        const kw = document.getElementById('filter-code').value.trim().toLowerCase();
-        const sortBy = document.getElementById('sort-public').value;
-        let list = publicCache.slice();
-        if (kw) {
-          list = list.filter(
-            (r) =>
-              String(r.code || '').toLowerCase().includes(kw) ||
-              String(r.textContent || '').toLowerCase().includes(kw) ||
-              String(r.comment || '').toLowerCase().includes(kw)
-          );
-        }
-        if (sortBy === 'score') {
-          list.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
-        }
-        if (list.length === 0) {
-          publicResults.innerHTML = '<div class="empty-state">暂无匹配的匿名展示作品。</div>';
+      function populatePeerSelect() {
+        if (publicCache.length === 0) {
+          peerSelect.innerHTML = '<option value="">暂无可展评的同伴作品</option>';
           return;
         }
-        publicResults.innerHTML = list.map((r) => renderCard(r, publicIsDemo, false)).join('');
+        peerSelect.innerHTML = publicCache
+          .map((r) => {
+            const preview = (r.textContent || (r.hasImage ? '拍照上传方案' : '')).slice(0, 14);
+            return `<option value="${app.escapeHtml(r.id)}">匿名同伴（${app.escapeHtml(r.code)}）· ${Number(r.score) || 0}/6分${preview ? ' · ' + app.escapeHtml(preview) + '...' : ''}</option>`;
+          })
+          .join('');
+      }
+
+      function renderPublicView() {
+        if (publicCache.length === 0) {
+          publicResults.innerHTML = '<div class="empty-state">暂无允许匿名展评的同伴作品。</div>';
+          return;
+        }
+        if (browseAllMode) {
+          publicResults.innerHTML = publicCache.map((r) => renderCard(r, publicIsDemo, false)).join('');
+          return;
+        }
+        const selectedId = peerSelect.value || publicCache[0].id;
+        const target = publicCache.find((r) => String(r.id) === String(selectedId)) || publicCache[0];
+        publicResults.innerHTML = renderCard(target, publicIsDemo, false);
       }
 
       async function loadPublicGallery() {
@@ -165,7 +182,8 @@
           publicCache = res.records || [];
           publicIsDemo = Boolean(res.isDemo);
           if (publicIsDemo) document.getElementById('demo-banner').style.display = 'block';
-          renderPublicList();
+          populatePeerSelect();
+          renderPublicView();
         } catch (err) {
           publicResults.innerHTML = `<div class="empty-state">${app.escapeHtml(err.message)}</div>`;
         }
@@ -176,10 +194,17 @@
         if (e.key === 'Enter') doQueryMine();
       });
       document.getElementById('btn-refresh-public').addEventListener('click', loadPublicGallery);
-      document.getElementById('filter-code').addEventListener('input', renderPublicList);
-      document.getElementById('sort-public').addEventListener('change', renderPublicList);
+      peerSelect.addEventListener('change', () => {
+        browseAllMode = false;
+        toggleAllBtn.textContent = '浏览全部';
+        renderPublicView();
+      });
+      toggleAllBtn.addEventListener('click', () => {
+        browseAllMode = !browseAllMode;
+        toggleAllBtn.textContent = browseAllMode ? '返回单条查看' : '浏览全部';
+        renderPublicView();
+      });
 
-      // If user came directly from submission, auto-open gallery or prefill query
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('tab') === 'public') {
         switchTab('public');

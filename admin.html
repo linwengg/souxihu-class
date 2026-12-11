@@ -14,7 +14,7 @@
       <p>一键下载「提交」与「评价」两个高清二维码贴进学案/PPT；登录口令后可查看全班实名评分并导出 Excel。</p>
       <nav class="nav-links">
         <a href="index.html">📝 提交方案</a>
-        <a href="review.html">🔍 查评价 / 匿名墙</a>
+        <a href="review.html">🔍 查评价 / 同伴展评</a>
         <a href="admin.html" class="active">⚙️ 教师后台</a>
       </nav>
     </div>
@@ -22,7 +22,7 @@
 
   <main class="container wide">
     <div id="demo-banner" class="banner-demo">
-      当前为本地离线演示模式。部署到腾讯云 EdgeOne Pages 后，下方二维码将自动生成公网扫码链接。
+      当前为本地离线演示模式。部署到线上后，下方二维码将自动生成公网扫码链接。
     </div>
 
     <!-- QR Code Generator Card -->
@@ -31,7 +31,7 @@
       <div class="field">
         <label for="base-url">当前网站根地址（上线后自动识别，也可手动修改）</label>
         <div class="search-row">
-          <input type="text" id="base-url" placeholder="例如 https://你的项目域名.edgeone.app" />
+          <input type="text" id="base-url" placeholder="例如 https://souxihu.linwenbio.top" />
           <button type="button" class="btn btn-secondary" id="btn-gen-qr">刷新二维码</button>
         </div>
       </div>
@@ -45,7 +45,7 @@
         </div>
 
         <div class="qr-card">
-          <div style="font-weight:700;color:var(--primary);font-size:16px;">右码：查评价 &amp; 匿名同伴墙</div>
+          <div style="font-weight:700;color:var(--primary);font-size:16px;">右码：查评价 &amp; 同伴展评</div>
           <canvas id="qr-review"></canvas>
           <div class="hint" id="url-review" style="word-break:break-all;margin-bottom:10px;"></div>
           <button type="button" class="btn btn-secondary" id="dl-review" style="width:100%;">⬇️ 下载「评价」二维码 PNG</button>
@@ -73,7 +73,7 @@
         </div>
         <div class="stat-box">
           <div class="stat-num" id="stat-public">0</div>
-          <div class="stat-label">允许匿名展示</div>
+          <div class="stat-label">允许匿名展评</div>
         </div>
       </div>
 
@@ -95,7 +95,7 @@
       const baseUrlInput = document.getElementById('base-url');
       const defaultOrigin =
         window.location.protocol === 'file:'
-          ? 'https://your-site.edgeone.app'
+          ? 'https://souxihu.linwenbio.top'
           : window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '');
       baseUrlInput.value = defaultOrigin.replace(/\/+$/, '');
 
@@ -115,7 +115,7 @@
           window.SimpleQR.renderToCanvas(document.getElementById('qr-review'), reviewUrl, {
             scale: 6,
             quiet: 4,
-            label: '扫码查 AI 评价与匿名墙',
+            label: '扫码查 AI 评价与展评',
           });
         } catch (err) {
           app.showToast(err.message || '二维码生成失败');
@@ -167,13 +167,14 @@
               const imgHtml = imgSrc
                 ? `<a href="javascript:void(0)" onclick="window.SouxihuApp.openImageModal('${imgSrc}')">查看照片</a>`
                 : '文字提交';
+              const readableComment = app.formatPlainSummary(r.comment || '');
               return `
                 <tr>
                   <td><span class="code-badge">${app.escapeHtml(r.code)}</span></td>
                   <td><strong>${app.escapeHtml(r.name)}</strong></td>
                   <td><strong>${Number(r.score) || 0}/6</strong></td>
                   <td style="max-width:240px;white-space:pre-wrap;">${app.escapeHtml(r.textContent || '')}<div style="margin-top:4px;">${imgHtml}</div></td>
-                  <td style="max-width:260px;white-space:pre-wrap;">${app.escapeHtml(r.comment || '')}</td>
+                  <td style="max-width:280px;white-space:pre-wrap;">${app.escapeHtml(readableComment)}</td>
                   <td>${r.isPublic ? '公开' : '隐藏'}</td>
                   <td>${app.formatTime(r.createdAt)}</td>
                   <td><button type="button" class="btn btn-danger" onclick="window._delRec('${app.escapeHtml(r.id)}')">删除</button></td>
@@ -186,7 +187,7 @@
             <table>
               <thead>
                 <tr>
-                  <th>编号</th><th>姓名</th><th>评分</th><th>方案内容</th><th>AI 简评</th><th>匿名墙</th><th>时间</th><th>操作</th>
+                  <th>编号</th><th>姓名</th><th>评分</th><th>方案内容</th><th>AI 评价报告</th><th>展评</th><th>时间</th><th>操作</th>
                 </tr>
               </thead>
               <tbody>${rows}</tbody>
@@ -215,7 +216,7 @@
       });
 
       document.getElementById('btn-export').addEventListener('click', () => {
-        const headers = ['作品编号', '姓名', '提交方式', '评分(满分6)', '文字内容', 'AI简评', '允许匿名展示', '提交时间'];
+        const headers = ['作品编号', '姓名', '提交方式', '评分(满分6)', '文字内容', 'AI评价报告', '允许匿名展评', '提交时间'];
         const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
         const lines = [headers.map(csvCell).join(',')];
         for (const r of currentRecords) {
@@ -226,7 +227,7 @@
               r.mode === 'image' ? '拍照上传' : '文字输入',
               r.score,
               r.textContent || '',
-              r.comment || '',
+              app.formatPlainSummary(r.comment || ''),
               r.isPublic ? '是' : '否',
               r.createdAt || '',
             ]
