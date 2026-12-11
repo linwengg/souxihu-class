@@ -30,19 +30,8 @@ const SYSTEM_PROMPT = `你是高中生物高三一轮复习教研员，正在批
 2. s2 机理评分（0~2分）：生态学结构与功能机理的逻辑性（如生产者吸收 N/P、种间竞争或化感作用抑制藻类、捕食关系/能量流动、物质循环与输出、提高物种丰富度与营养结构复杂程度以增强自我调节能力与抵抗力稳定性等）。
 3. s3 效果与风险评分（0~2分）：水质预测与潜在生态风险评估的完整性（能否客观预测 TN/TP 下降、水华缓解、底栖动物 BPI 改善，并指出底泥内源释放、凤眼莲等不耐寒植物冬季霜冻腐烂二次污染、单一物种过度繁殖或生态恢复滞后等潜在风险）。
 
-【拍照图片特别要求】：
-如果学生提交的是照片，请先逐字辨认图片中的手写或打印文字并填入 recognized 字段（遇到略连笔的字可结合高中生态学语境合理辨认）；如果是纯文字提交，recognized 填 ""。
-
-你必须只输出合法 JSON（不要输出 Markdown 代码块标记，不要有多余文字），格式如下：
-{
-  "s1": 2,
-  "s2": 2,
-  "s3": 1,
-  "recognized": "",
-  "strengths": "1. 策略维度：...；\n2. 机理维度：...；\n3. 效果与风险维度：...",
-  "weaknesses": "需要指出具体缺失或表述不够严谨的地方...",
-  "suggestion": "给出可直接照着修改完善的高中生物学规范表述建议..."
-}
+你必须只输出严格合法的单行 JSON（不要输出 Markdown 代码块标记，不要在字符串内换行，可用分号分隔要点），格式如下：
+{"s1":2,"s2":2,"s3":1,"recognized":"","strengths":"1. 策略维度：...；2. 机理维度：...；3. 效果与风险维度：...","weaknesses":"指出具体缺失或表述不够严谨之处","suggestion":"给出可直接照着修改完善的高中生物学规范表述建议"}
 要求：
 - strengths、weaknesses、suggestion 三个字段内容要充实、有教学针对性，语言专业且有鼓励性（总字数约 180~300 字）。
 - s1、s2、s3 必须为 0、1 或 2 的整数。`;
@@ -68,14 +57,15 @@ function buildStructuredReport({ s1, s2, s3, recognized, strengths, weaknesses, 
   };
 }
 
-function ruleBasedEvaluate(mode, textContent) {
+function ruleBasedEvaluate(mode, textContent, failReason = '') {
   const text = (textContent || '').trim();
   if (mode === 'image' && !text) {
+    const reasonHint = failReason ? `（${failReason}，已保存手写方案原图）` : '（暂未开启或未成功调用视觉大模型，已保存手写方案原图）';
     const rep = buildStructuredReport({
       s1: 2,
       s2: 1,
       s3: 1,
-      recognized: '（暂未开启或未成功调用视觉大模型，已保存手写方案原图）',
+      recognized: reasonHint,
       strengths:
         '1. 提交规范：已按要求拍照上传手写治理方案，整体版面清晰；\n2. 思维框架：具备结合湖泊生态修复开展综合分析的意识。',
       weaknesses: '当前为规则兜底模式，未能自动读取照片中的手写生态学术语细节。',
@@ -135,54 +125,39 @@ function parseAiJson(raw) {
   const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
   const match = cleaned.match(/\{[\s\S]*\}/);
   if (!match) return null;
-  try {
-    const obj = JSON.parse(match[0]);
-    if (obj.strengths || obj.suggestion || typeof obj.s1 !== 'undefined') {
-      return buildStructuredReport({
-        s1: obj.s1,
-        s2: obj.s2,
-        s3: obj.s3,
-        recognized: obj.recognized || '',
-        strengths: obj.strengths || '',
-        weaknesses: obj.weaknesses || '',
-        suggestion: obj.suggestion || '',
-      });
-    }
-    const score = Number(obj.score);
-    const comment = typeof obj.comment === 'string' ? obj.comment.trim() : '';
-    if (!Number.isNaN(score) && comment) {
-      return { score: Math.max(0, Math.min(6, Math.round(score))), comment };
-    }
-  } catch (_) {}
+
+  const candidates = [
+    match[0],
+    match[0].replace(/\r?\n/g, ' ').replace(/,\s*([}\]])/g, '$1'),
+  ];
+
+  for (const cand of candidates) {
+    try {
+      const obj = JSON.parse(cand);
+      if (obj && (obj.strengths || obj.suggestion || typeof obj.s1 !== 'undefined')) {
+        return buildStructuredReport({
+          s1: obj.s1,
+          s2: obj.s2,
+          s3: obj.s3,
+          recognized: obj.recognized || '',
+          strengths: obj.strengths || '',
+          weaknesses: obj.weaknesses || '',
+          suggestion: obj.suggestion || '',
+        });
+      }
+      const score = Number(obj.score);
+      const comment = typeof obj.comment === 'string' ? obj.comment.trim() : '';
+      if (!Number.isNaN(score) && comment) {
+        return { score: Math.max(0, Math.min(6, Math.round(score))), comment };
+      }
+    } catch (_) {}
+  }
   return null;
 }
 
-async function evaluateWithAI(env, mode, textContent, imageBase64) {
-  const apiKey = env && env.AI_API_KEY;
-  if (!apiKey) return ruleBasedEvaluate(mode, textContent);
-
-  const baseUrl = ((env && env.AI_BASE_URL) || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
-  const model =
-    mode === 'image'
-      ? (env && (env.AI_VISION_MODEL || env.AI_MODEL)) || 'qwen-vl-plus'
-      : (env && (env.AI_TEXT_MODEL || env.AI_MODEL)) || 'qwen-plus';
-
-  const userContent =
-    mode === 'image' && imageBase64
-      ? [
-          {
-            type: 'text',
-            text: textContent
-              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请先逐字辨认图片中的手写内容填入 recognized，再结合补充文字按三维量规输出详细 JSON 评价报告。`
-              : '请先仔细辨认图片中学生的手写方案文字填入 recognized，再严格按三维量规输出详细 JSON 评价报告。',
-          },
-          { type: 'image_url', image_url: { url: imageBase64 } },
-        ]
-      : `学生提交的瘦西湖水体治理方案如下：\n${textContent}`;
-
+async function callChatCompletion(baseUrl, apiKey, body, timeoutMs = 20000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 28000);
-
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const resp = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
@@ -190,27 +165,113 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0.25,
-        max_tokens: 1000,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userContent },
-        ],
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (!resp.ok) return ruleBasedEvaluate(mode, textContent);
-
+    if (!resp.ok) {
+      return { ok: false, error: `HTTP ${resp.status}` };
+    }
     const data = await resp.json();
-    const parsed = parseAiJson(data?.choices?.[0]?.message?.content || '');
-    return parsed ? { ...parsed, evalSource: 'ai' } : ruleBasedEvaluate(mode, textContent);
-  } catch (_) {
+    const content = data?.choices?.[0]?.message?.content;
+    return { ok: true, content: typeof content === 'string' ? content.trim() : '' };
+  } catch (err) {
     clearTimeout(timer);
-    return ruleBasedEvaluate(mode, textContent);
+    return { ok: false, error: err?.name === 'AbortError' ? '请求超时' : (err?.message || '网络异常') };
   }
+}
+
+async function recognizeHandwriting(baseUrl, apiKey, visionModel, imageBase64, extraNote) {
+  const prompt = extraNote
+    ? `请仔细辨认图片中学生的手写或打印答题文字（学生附言：「${extraNote}」），只输出图片中的原文内容，不要添加任何解释或评价。`
+    : '请准确识别并逐字抄录图片中学生的手写或打印方案文字，只输出识别到的原文内容，不要添加任何多余解释或评价；遇到略连笔的字请结合高中生态学语境合理辨认。';
+
+  const res = await callChatCompletion(
+    baseUrl,
+    apiKey,
+    {
+      model: visionModel,
+      temperature: 0.1,
+      max_tokens: 450,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: imageBase64 } },
+          ],
+        },
+      ],
+    },
+    18000
+  );
+
+  if (!res.ok) return { ok: false, error: `视觉模型 ${visionModel} 调用失败(${res.error})` };
+  const text = (res.content || '').replace(/^```[\s\S]*?\n|```$/g, '').trim();
+  if (!text) return { ok: false, error: `视觉模型 ${visionModel} 未识别出文字` };
+  return { ok: true, text };
+}
+
+async function evaluateWithAI(env, mode, textContent, imageBase64) {
+  const apiKey = env && env.AI_API_KEY;
+  if (!apiKey) return ruleBasedEvaluate(mode, textContent, '未配置 AI_API_KEY');
+
+  const baseUrl = ((env && env.AI_BASE_URL) || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
+  const textModel = (env && (env.AI_TEXT_MODEL || env.AI_MODEL)) || 'qwen-plus';
+  const visionModel = (env && (env.AI_VISION_MODEL || env.AI_MODEL)) || 'qwen-vl-plus';
+
+  let recognizedText = '';
+  let contentToGrade = textContent;
+  let visionFailReason = '';
+
+  if (mode === 'image' && imageBase64) {
+    const ocr = await recognizeHandwriting(baseUrl, apiKey, visionModel, imageBase64, textContent);
+    if (ocr.ok) {
+      recognizedText = ocr.text;
+      contentToGrade = textContent
+        ? `【手写识别原文】${recognizedText}\n【学生补充说明】${textContent}`
+        : recognizedText;
+    } else {
+      visionFailReason = ocr.error;
+      if (!textContent) {
+        return ruleBasedEvaluate(mode, textContent, visionFailReason);
+      }
+    }
+  }
+
+  const res = await callChatCompletion(
+    baseUrl,
+    apiKey,
+    {
+      model: textModel,
+      temperature: 0.25,
+      max_tokens: 1000,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: `学生提交的瘦西湖水体治理方案如下：\n${contentToGrade}` },
+      ],
+    },
+    18000
+  );
+
+  if (!res.ok) {
+    return ruleBasedEvaluate(mode, contentToGrade, visionFailReason || `文本模型 ${textModel} ${res.error}`);
+  }
+
+  const parsed = parseAiJson(res.content);
+  if (!parsed) {
+    return ruleBasedEvaluate(mode, contentToGrade, visionFailReason || 'AI 返回格式解析失败');
+  }
+
+  if (recognizedText) {
+    try {
+      const obj = JSON.parse(parsed.comment);
+      obj.recognized = recognizedText;
+      parsed.comment = JSON.stringify(obj);
+    } catch (_) {}
+  }
+
+  return { ...parsed, evalSource: 'ai' };
 }
 
 async function saveToSupabase(sb, payload) {
