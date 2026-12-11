@@ -40,7 +40,7 @@ window.SouxihuApp = (function () {
     el._timer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
-  function compressImage(file, maxDim = 1280, quality = 0.72) {
+  function compressImage(file, maxDim = 1600, quality = 0.84) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('读取图片失败'));
@@ -122,8 +122,7 @@ window.SouxihuApp = (function () {
         if (data && data.code !== 'KV_NOT_BOUND') {
           throw new Error(data.error || '提交失败');
         }
-        // If KV_NOT_BOUND, fall through to demo warning or throw
-        throw new Error(data.error || '请先在 EdgeOne 控制台绑定 KV 命名空间 SUBMISSIONS_KV');
+        throw new Error(data.error || '请先在 EdgeOne 控制台配置数据库');
       } catch (err) {
         if (err.message && !err.message.includes('Failed to fetch')) {
           throw err;
@@ -131,7 +130,6 @@ window.SouxihuApp = (function () {
       }
     }
 
-    // Local preview fallback
     const list = readLocalRecords();
     const nextNum = list.length + 1;
     const id = 'demo_' + Date.now().toString(36);
