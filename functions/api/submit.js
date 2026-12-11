@@ -10,12 +10,15 @@ function jsonResponse(data, status = 200) {
 }
 
 function getKV(env) {
-  if (typeof SUBMISSIONS_KV !== 'undefined' && SUBMISSIONS_KV) {
-    return SUBMISSIONS_KV;
-  }
-  if (env && env.SUBMISSIONS_KV) {
-    return env.SUBMISSIONS_KV;
-  }
+  if (typeof SUBMISSIONS_KV !== 'undefined' && SUBMISSIONS_KV) return SUBMISSIONS_KV;
+  if (env && env.SUBMISSIONS_KV) return env.SUBMISSIONS_KV;
+  return null;
+}
+
+function getSupabaseConfig(env) {
+  const url = (env && env.SUPABASE_URL ? String(env.SUPABASE_URL) : '').trim().replace(/\/+$/, '');
+  const key = (env && env.SUPABASE_KEY ? String(env.SUPABASE_KEY) : '').trim();
+  if (url && key) return { url, key };
   return null;
 }
 
@@ -39,15 +42,12 @@ function ruleBasedEvaluate(mode, textContent) {
     return {
       score: 4,
       comment:
-        '【已收到手写方案照片】当前为离线/未配置大模型 API 兜底模式，暂未自动识图批改。请在后台配置支持视觉的大模型（如通义千问 qwen-vl-plus 或智谱 glm-4v-flash）即可实现自动识图打分与精准点评。',
+        '【已收到手写方案照片】当前未配置视觉大模型 API，暂由系统规则兜底入库。在 EdgeOne 环境变量中填入智谱 glm-4v-flash 或通义千问 qwen-vl-plus 密钥后，即可自动识图打分与精准点评。',
       evalSource: 'rule',
     };
   }
 
-  let s1 = 0;
-  let s2 = 0;
-  let s3 = 0;
-
+  let s1 = 0, s2 = 0, s3 = 0;
   const strategyHits = [
     '清淤', '底泥', '补水', '活水', '浮床', '沉水植物', '挺水植物', '凤眼莲', '水龙',
     '竹叶菜', '收割', '打捞', '截污', '控源', '鲢鱼', '鳙鱼', '滤食', '微生物', '曝气', '生态护岸',
@@ -71,22 +71,11 @@ function ruleBasedEvaluate(mode, textContent) {
   else if (riskHits.length === 1) s3 = 1;
 
   const total = Math.max(1, Math.min(6, s1 + s2 + s3));
-  const parts = [];
-  parts.push(
-    s1 === 2
-      ? '【策略】治理措施具体且具有组合思维。'
-      : '【策略】已提出治理思路，可进一步细化具体工程或生物措施。'
-  );
-  parts.push(
-    s2 === 2
-      ? '【机理】能较准确地联系生态系统结构与功能原理进行阐释。'
-      : '【机理】建议补充更精准的高中生态学术语（如物质输出、种间竞争/化感作用、抵抗力稳定性）。'
-  );
-  parts.push(
-    s3 === 2
-      ? '【效果与风险】兼顾了治理预期与潜在生态风险，思辨意识较好。'
-      : '【效果与风险】建议补充潜在风险分析（如底泥内源释放、冬季植物腐烂二次污染或生态恢复滞后）。'
-  );
+  const parts = [
+    s1 === 2 ? '【策略】治理措施具体且具有组合思维。' : '【策略】已提出治理思路，可进一步细化具体工程或生物措施。',
+    s2 === 2 ? '【机理】能较准确地联系生态系统结构与功能原理进行阐释。' : '【机理】建议补充更精准的高中生态学术语（如物质输出、种间竞争/化感作用、抵抗力稳定性）。',
+    s3 === 2 ? '【效果与风险】兼顾了治理预期与潜在生态风险，思辨意识较好。' : '【效果与风险】建议补充潜在风险分析（如底泥内源释放、冬季植物腐烂二次污染或生态恢复滞后）。',
+  ];
   return { score: total, comment: parts.join(''), evalSource: 'rule' };
 }
 
@@ -100,22 +89,15 @@ function parseAiJson(raw) {
     const score = Number(obj.score);
     const comment = typeof obj.comment === 'string' ? obj.comment.trim() : '';
     if (!Number.isNaN(score) && comment) {
-      return {
-        score: Math.max(0, Math.min(6, Math.round(score))),
-        comment,
-      };
+      return { score: Math.max(0, Math.min(6, Math.round(score))), comment };
     }
-  } catch (_) {
-    return null;
-  }
+  } catch (_) {}
   return null;
 }
 
 async function evaluateWithAI(env, mode, textContent, imageBase64) {
   const apiKey = env && env.AI_API_KEY;
-  if (!apiKey) {
-    return ruleBasedEvaluate(mode, textContent);
-  }
+  if (!apiKey) return ruleBasedEvaluate(mode, textContent);
 
   const baseUrl = ((env && env.AI_BASE_URL) || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
   const model =
@@ -123,23 +105,18 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
       ? (env && (env.AI_VISION_MODEL || env.AI_MODEL)) || 'qwen-vl-plus'
       : (env && (env.AI_TEXT_MODEL || env.AI_MODEL)) || 'qwen-plus';
 
-  let userContent;
-  if (mode === 'image' && imageBase64) {
-    userContent = [
-      {
-        type: 'text',
-        text: textContent
-          ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请结合图片与补充文字进行评分与简评。`
-          : '请识别图片中学生的手写治理方案，并严格按量规给出评分与简评。',
-      },
-      {
-        type: 'image_url',
-        image_url: { url: imageBase64 },
-      },
-    ];
-  } else {
-    userContent = `学生提交的瘦西湖水体治理方案如下：\n${textContent}`;
-  }
+  const userContent =
+    mode === 'image' && imageBase64
+      ? [
+          {
+            type: 'text',
+            text: textContent
+              ? `学生拍照上传了手写方案，并补充说明：「${textContent}」。请结合图片与补充文字进行评分与简评。`
+              : '请识别图片中学生的手写治理方案，并严格按量规给出评分与简评。',
+          },
+          { type: 'image_url', image_url: { url: imageBase64 } },
+        ]
+      : `学生提交的瘦西湖水体治理方案如下：\n${textContent}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
@@ -163,22 +140,70 @@ async function evaluateWithAI(env, mode, textContent, imageBase64) {
       signal: controller.signal,
     });
     clearTimeout(timer);
-
-    if (!resp.ok) {
-      return ruleBasedEvaluate(mode, textContent);
-    }
+    if (!resp.ok) return ruleBasedEvaluate(mode, textContent);
 
     const data = await resp.json();
-    const content = data?.choices?.[0]?.message?.content || '';
-    const parsed = parseAiJson(content);
-    if (parsed) {
-      return { ...parsed, evalSource: 'ai' };
-    }
-    return ruleBasedEvaluate(mode, textContent);
+    const parsed = parseAiJson(data?.choices?.[0]?.message?.content || '');
+    return parsed ? { ...parsed, evalSource: 'ai' } : ruleBasedEvaluate(mode, textContent);
   } catch (_) {
     clearTimeout(timer);
     return ruleBasedEvaluate(mode, textContent);
   }
+}
+
+async function saveToSupabase(sb, payload) {
+  const headers = {
+    apikey: sb.key,
+    Authorization: `Bearer ${sb.key}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+
+  const insertResp = await fetch(`${sb.url}/rest/v1/submissions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      code: 'SL-000',
+      name: payload.name,
+      mode: payload.mode,
+      text_content: payload.textContent,
+      image_data: payload.hasImage ? payload.imageBase64 : '',
+      has_image: payload.hasImage,
+      score: payload.score,
+      comment: payload.comment,
+      eval_source: payload.evalSource,
+      is_public: payload.isPublic,
+    }),
+  });
+
+  if (!insertResp.ok) {
+    const errText = await insertResp.text();
+    throw new Error(`Supabase 写入失败 (${insertResp.status}): ${errText.slice(0, 120)}`);
+  }
+
+  const rows = await insertResp.json();
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  const code = `SL-${String(row.id).padStart(3, '0')}`;
+
+  await fetch(`${sb.url}/rest/v1/submissions?id=eq.${row.id}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ code }),
+  });
+
+  return {
+    id: String(row.id),
+    code,
+    name: row.name,
+    mode: row.mode,
+    textContent: row.text_content || '',
+    hasImage: Boolean(row.has_image),
+    score: row.score,
+    comment: row.comment,
+    evalSource: row.eval_source || 'rule',
+    isPublic: Boolean(row.is_public),
+    createdAt: row.created_at || new Date().toISOString(),
+  };
 }
 
 export async function onRequestOptions() {
@@ -187,13 +212,15 @@ export async function onRequestOptions() {
 
 export async function onRequestPost({ request, env }) {
   try {
+    const sb = getSupabaseConfig(env);
     const kv = getKV(env);
-    if (!kv) {
+
+    if (!sb && !kv) {
       return jsonResponse(
         {
           ok: false,
-          code: 'KV_NOT_BOUND',
-          error: '尚未在 EdgeOne Pages 控制台绑定 KV 命名空间 SUBMISSIONS_KV，请参考部署指南完成绑定。',
+          code: 'STORAGE_NOT_CONFIGURED',
+          error: '尚未配置数据库：请在 EdgeOne 环境变量中填写 SUPABASE_URL 和 SUPABASE_KEY（或绑定 SUBMISSIONS_KV）。',
         },
         503
       );
@@ -206,9 +233,7 @@ export async function onRequestPost({ request, env }) {
     const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
     const isPublic = body.isPublic !== false;
 
-    if (!name) {
-      return jsonResponse({ ok: false, error: '请填写姓名或昵称' }, 400);
-    }
+    if (!name) return jsonResponse({ ok: false, error: '请填写姓名或昵称' }, 400);
     if (mode === 'text' && textContent.length < 10) {
       return jsonResponse({ ok: false, error: '请至少输入 10 个字的治理方案内容' }, 400);
     }
@@ -216,23 +241,35 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ ok: false, error: '请先拍照或选择方案图片' }, 400);
     }
     if (imageBase64.length > 2_500_000) {
-      return jsonResponse({ ok: false, error: '图片体积过大，请重新拍摄或选择更清晰的小图' }, 400);
+      return jsonResponse({ ok: false, error: '图片体积过大，请重新拍摄或选择更小图片' }, 400);
     }
 
     const evalResult = await evaluateWithAI(env, mode, textContent, imageBase64);
+    const hasImage = mode === 'image' && Boolean(imageBase64);
 
-    // Increment sequence counter for readable work code (SL-001)
+    if (sb) {
+      const record = await saveToSupabase(sb, {
+        name,
+        mode,
+        textContent,
+        imageBase64,
+        hasImage,
+        score: evalResult.score,
+        comment: evalResult.comment,
+        evalSource: evalResult.evalSource,
+        isPublic,
+      });
+      return jsonResponse({ ok: true, record }, 200);
+    }
+
+    // Fallback: EdgeOne KV
     const currentCountRaw = await kv.get('counter');
     const nextCount = (parseInt(currentCountRaw || '0', 10) || 0) + 1;
     await kv.put('counter', String(nextCount));
 
     const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const code = `SL-${String(nextCount).padStart(3, '0')}`;
-    const hasImage = mode === 'image' && Boolean(imageBase64);
-
-    if (hasImage) {
-      await kv.put(`img_${id}`, imageBase64);
-    }
+    if (hasImage) await kv.put(`img_${id}`, imageBase64);
 
     const record = {
       id,
@@ -252,13 +289,10 @@ export async function onRequestPost({ request, env }) {
     let records = [];
     if (indexRaw) {
       try {
-        records = JSON.parse(indexRaw);
-        if (!Array.isArray(records)) records = [];
-      } catch (_) {
-        records = [];
-      }
+        const parsed = JSON.parse(indexRaw);
+        if (Array.isArray(parsed)) records = parsed;
+      } catch (_) {}
     }
-
     records.unshift(record);
     await kv.put('records_index', JSON.stringify(records));
 
